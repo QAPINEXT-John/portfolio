@@ -115,6 +115,8 @@ a{color:inherit}
 .lbl{font-size:15px;color:var(--mute);width:100%;margin-bottom:-4px;font-weight:500}
 .f input{min-height:46px;padding:0 16px;border:2px solid var(--line);border-radius:99px;background:light-dark(#fff,#2a1d3a);font-size:16px}
 #name{flex:1 1 220px}
+.chk{display:flex;align-items:center;gap:10px;width:100%;font-size:15px;font-weight:500;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--pink);margin:0}
 .go{background:var(--pink);border-color:var(--pink);color:#fff;box-shadow:0 4px 0 #e2559a}
 .share{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:20px;border-radius:26px;background:var(--lav)}
 .share h2{margin:0 0 4px;font-size:24px;line-height:1.15}
@@ -129,6 +131,7 @@ a{color:inherit}
   <form class="row f" id="cfg">
     <div class="lbl">Nom du chrono</div>
     <input id="name" type="text" maxlength="60" placeholder="Ex. Temps depuis le dernier vu">
+    <label class="chk"><input type="checkbox" id="show"> Montrer le nom aux personnes qui reçoivent le lien</label>
     <div class="lbl">Heure de départ (heures, minutes, secondes) : le chrono compte depuis cette heure</div>
     <input id="at" type="datetime-local" step="1" aria-label="Heure de départ">
     <button type="button" id="nowBtn">Maintenant</button>
@@ -139,7 +142,7 @@ a{color:inherit}
   <div class="share" id="share" hidden>
     <div>
       <h2>Ton lien tout mignon</h2>
-      <p>Les personnes qui l'ouvrent voient seulement le chrono. Aucun compte nécessaire.</p>
+      <p id="sharehint">Les personnes qui l'ouvrent voient seulement le chrono. Aucun compte nécessaire.</p>
       <span class="link" id="link"></span>
       <div class="row">
         <button type="button" class="go" id="copy">Copier le lien</button>
@@ -157,6 +160,7 @@ a{color:inherit}
 .viewer .wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
 .viewer header{justify-content:center;text-align:center}
 .viewer .face{margin-top:100px;padding-bottom:40px}
+.viewer.noname header{display:none}
 .viewer .b{font-size:clamp(46px,15vw,210px)}
 @media(max-width:520px){.clock{gap:4px}.sep{font-size:32px}.b{font-size:15vw}}
 </style>
@@ -183,20 +187,22 @@ $('deco').innerHTML=deco.map(([x,y,p,c,s],i)=>`<svg viewBox="0 0 24 24" width="$
 // Lien : ?depart=<ISO UTC>&nom=<texte>
 const params=new URLSearchParams(location.search);
 const viewer=params.has('depart');
-let st={label:'Chrono',startAt:0};
+let st={label:'Chrono',startAt:0,show:false};
 
 if(viewer){
   const t=Date.parse(params.get('depart'));
-  st={label:(params.get('nom')||'Chrono').slice(0,60),startAt:isFinite(t)?t:0};
+  const nom=(params.get('nom')||'').trim().slice(0,60);
+  st={label:nom||'Chrono',startAt:isFinite(t)?t:0,show:!!nom};
   document.body.classList.add('viewer');
+  if(!nom)document.body.classList.add('noname');
 }else{
-  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.startAt==='number')st={label:String(s.label||'Chrono').slice(0,60),startAt:s.startAt}}catch(e){}
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.startAt==='number')st={label:String(s.label||'Chrono').slice(0,60),startAt:s.startAt,show:!!s.show}}catch(e){}
 }
 
 function shareUrl(){
   const u=new URL(location.href.split('?')[0].split('#')[0]);
   u.searchParams.set('depart',new Date(st.startAt).toISOString().replace(/\.\d{3}Z$/,'Z'));
-  if(st.label&&st.label!=='Chrono')u.searchParams.set('nom',st.label);
+  if(st.show&&st.label&&st.label!=='Chrono')u.searchParams.set('nom',st.label);
   return u.toString();
 }
 
@@ -207,6 +213,7 @@ function renderShare(){
   if(!on)return;
   const url=shareUrl();
   $('link').textContent=url;
+  $('sharehint').textContent=st.show&&st.label!=='Chrono'?'Les personnes qui l\u2019ouvrent voient le nom et le chrono. Aucun compte nécessaire.':'Les personnes qui l\u2019ouvrent voient seulement le chrono, sans titre. Aucun compte nécessaire.';
   $('open').href=url;
   if(window.QRCode){
     if(!qr)qr=new QRCode($('qr'),{text:url,width:360,height:360,colorDark:'#3b2a4d',correctLevel:QRCode.CorrectLevel.M});
@@ -227,7 +234,8 @@ function render(){
   $('start').textContent=st.startAt?(sameDay(st.startAt)?hms(st.startAt):new Date(st.startAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+hms(st.startAt)):'—';
   $('hours').textContent=(Math.max(0,e)/3600000).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' h';
   $('now').textContent=new Date().toLocaleTimeString('fr-FR');
-  document.title=(k==='run'?fmt(e)+' · ':'')+st.label;
+  const tl=viewer&&!st.show?'Chrono':st.label;
+  document.title=(k==='run'?fmt(e)+(viewer&&!st.show?'':' · '+tl):tl);
 }
 setInterval(render,250);
 
@@ -236,18 +244,20 @@ const say=t=>{$('msg').textContent=t};
 
 if(!viewer){
   $('name').value=st.label==='Chrono'?'':st.label;
+  $('show').checked=st.show;
+  $('show').onchange=()=>{st.show=$('show').checked;store();renderShare()};
   $('at').value=localInput(st.startAt||Date.now());
   $('nowBtn').onclick=()=>{$('at').value=localInput(Date.now())};
   $('cfg').onsubmit=ev=>{
     ev.preventDefault();
     const t=new Date($('at').value).getTime();
     if(!isFinite(t)){say('Oups, l’heure de départ n’est pas valide.');return}
-    st={label:$('name').value.trim().slice(0,60)||'Chrono',startAt:t};
+    st={label:$('name').value.trim().slice(0,60)||'Chrono',startAt:t,show:$('show').checked};
     store();render();renderShare();
     say('C’est parti ! Envoie le lien. Si tu changes l’heure ou le nom, renvoie le nouveau lien.');
   };
   $('reset').onclick=()=>{
-    st={label:st.label,startAt:0};store();render();renderShare();
+    st={...st,startAt:0};store();render();renderShare();
     $('at').value=localInput(Date.now());
     say('Remis à zéro. Les anciens liens continuent de compter depuis leur heure de départ.');
   };
