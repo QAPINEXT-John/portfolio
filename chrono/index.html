@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chrono partagé</title>
+<meta name="description" content="Chronomètre partagé : choisis l'heure de départ, envoie le lien, tout le monde voit le même temps écoulé en heures, minutes et secondes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%23ff4f00'/%3E%3Crect x='13' y='1' width='6' height='4' rx='1' fill='%23ff4f00'/%3E%3Cpath d='M16 18V10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#0d0d0e,#f1f1f2);--mute:light-dark(#5b5e64,#a0a3a9);--line:light-dark(#c6c8cc,#303236);--panel:light-dark(#ffffff,#1e2022);--acc:#ff4f00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 20px 40px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+h1{margin:0;font-size:clamp(26px,4.5vw,40px);line-height:1.05;font-weight:600;overflow-wrap:anywhere}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.pill[data-s=run] .dot{background:var(--acc);animation:pulse 1.2s infinite}
+.pill[data-s=wait] .dot{background:var(--acc)}
+@keyframes pulse{50%{opacity:.25}}
+
+.face{margin:22px 0 10px;padding:clamp(18px,4vw,40px) clamp(16px,4vw,44px) 26px;background:var(--panel);border:1px solid var(--line);border-radius:22px}
+.read{font-family:"Geist Mono",ui-monospace,monospace;font-weight:600;font-size:clamp(60px,16vw,200px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.units{display:flex;justify-content:center;gap:clamp(40px,12vw,150px);margin-top:8px;color:var(--mute);font-size:14px}
+.face.wait .read{color:var(--acc)}
+.scale{position:relative;height:18px;margin-top:24px;border-radius:4px;background:repeating-linear-gradient(90deg,var(--line) 0 2px,transparent 2px calc(100%/12)),color-mix(in srgb,var(--line) 35%,transparent);overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;width:0;background:var(--acc)}
+.ticks{display:flex;justify-content:space-between;margin-top:4px;color:var(--mute);font-size:13px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-top:20px}
+.meta div{padding:12px 14px;border-radius:12px;background:var(--bg)}
+.meta b{display:block;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.meta span{font-size:13px;color:var(--mute)}
+
+.ctl{display:grid;gap:16px;margin-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lbl{font-size:14px;color:var(--mute);width:100%;margin-bottom:-4px}
+.f input{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px}
+#name{flex:1 1 220px}
+.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.go:hover{border-color:var(--acc);filter:brightness(1.08)}
+
+.share{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:20px;border-radius:18px;background:var(--ink);color:var(--bg)}
+.share h2{margin:0 0 6px;font-size:22px;line-height:1.15}
+.share p{margin:0 0 12px;font-size:15px;opacity:.8}
+.link{display:block;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--bg) 12%,transparent);font:14px/1.4 "Geist Mono",monospace;overflow-wrap:anywhere;margin-bottom:12px;user-select:all}
+.share button{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+.share .go{background:var(--acc);border-color:var(--acc);color:#fff}
+#qr{background:#fff;padding:10px;border-radius:12px;width:min(180px,40vw)}
+#qr img,#qr canvas{display:block;width:100%!important;height:auto!important}
+@media(max-width:620px){.share{grid-template-columns:1fr}#qr{justify-self:center}}
+.msg{font-size:14px;color:var(--mute);min-height:1.5em}
+
+.viewer .scale,.viewer .ticks,.viewer .meta,.viewer .ctl,.viewer .pill{display:none!important}
+.viewer .wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+.viewer header{justify-content:center;text-align:center}
+.viewer .face{border:0;background:none;padding-inline:0}
+.viewer .read{font-size:clamp(64px,19vw,260px)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1 id="label">Chrono</h1>
+  <span class="pill" id="pill" data-s="idle"><span class="dot"></span><span id="status">Pas démarré</span></span>
+</header>
+
+<section class="face" id="face">
+  <div class="read" id="read">0:00:00</div>
+  <div class="units" aria-hidden="true"><span>heures</span><span>minutes</span><span>secondes</span></div>
+  <div class="scale" aria-hidden="true"><div class="fill" id="fill"></div></div>
+  <div class="ticks" aria-hidden="true"><span>0</span><span>15</span><span>30</span><span>45</span><span>60 min</span></div>
+  <div class="meta">
+    <div><span>Départ</span><b id="start">—</b></div>
+    <div><span>Total en heures</span><b id="hours">0,00 h</b></div>
+    <div><span>Heure actuelle</span><b id="now">—</b></div>
+  </div>
+</section>
+
+<section class="ctl" id="ctl">
+  <form class="row f" id="cfg">
+    <div class="lbl">Nom du chrono</div>
+    <input id="name" type="text" maxlength="60" placeholder="Ex. Session de travail">
+    <div class="lbl">Heure de départ (heures, minutes, secondes) — le chrono compte depuis cette heure</div>
+    <input id="at" type="datetime-local" step="1" aria-label="Heure de départ">
+    <button type="button" id="nowBtn">Maintenant</button>
+    <button type="submit" class="go">Lancer et créer le lien</button>
+    <button type="button" id="reset">Remettre à zéro</button>
+  </form>
+
+  <div class="share" id="share" hidden>
+    <div>
+      <h2>Lien à envoyer</h2>
+      <p>Les personnes qui l'ouvrent voient seulement le chrono, sans réglages. Aucun compte nécessaire.</p>
+      <span class="link" id="link"></span>
+      <div class="row">
+        <button type="button" class="go" id="copy">Copier le lien</button>
+        <button type="button" id="native" hidden>Partager…</button>
+        <a id="open" target="_blank" rel="noopener"><button type="button" tabindex="-1">Voir comme les autres</button></a>
+      </div>
+    </div>
+    <div id="qr" aria-label="QR code du lien"></div>
+  </div>
+  <div class="msg" id="msg"></div>
+</section>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='chrono-partage';
+const p2=n=>String(n).padStart(2,'0');
+const fmt=ms=>{let s=Math.floor(Math.max(0,ms)/1000);const h=Math.floor(s/3600);s%=3600;return `${h}:${p2(Math.floor(s/60))}:${p2(s%60)}`};
+const hms=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const sameDay=t=>new Date(t).toDateString()===new Date().toDateString();
+const localInput=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`};
+
+// Lien : ?depart=<ISO UTC>&nom=<texte>  — l'heure UTC évite les soucis de fuseau horaire
+const params=new URLSearchParams(location.search);
+const viewer=params.has('depart');
+let st={label:'Chrono',startAt:0};
+
+if(viewer){
+  const t=Date.parse(params.get('depart'));
+  st={label:(params.get('nom')||'Chrono').slice(0,60),startAt:isFinite(t)?t:0};
+  document.body.classList.add('viewer');
+}else{
+  try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s.startAt==='number')st={label:String(s.label||'Chrono').slice(0,60),startAt:s.startAt}}catch(e){}
+}
+
+function shareUrl(){
+  const u=new URL(location.href.split('?')[0].split('#')[0]);
+  u.searchParams.set('depart',new Date(st.startAt).toISOString().replace(/\.\d{3}Z$/,'Z'));
+  if(st.label&&st.label!=='Chrono')u.searchParams.set('nom',st.label);
+  return u.toString();
+}
+
+let qr=null;
+function renderShare(){
+  const on=!viewer&&st.startAt>0;
+  $('share').hidden=!on;
+  if(!on)return;
+  const url=shareUrl();
+  $('link').textContent=url;
+  $('open').href=url;
+  if(window.QRCode){
+    if(!qr)qr=new QRCode($('qr'),{text:url,width:360,height:360,correctLevel:QRCode.CorrectLevel.M});
+    else{qr.clear();qr.makeCode(url)}
+  }else $('qr').hidden=true;
+}
+
+function render(){
+  const e=st.startAt?Date.now()-st.startAt:0,wait=e<0;
+  $('label').textContent=st.label;
+  $('read').textContent=wait?'-'+fmt(-e+999):fmt(e);
+  $('face').classList.toggle('wait',wait);
+  $('fill').style.width=(wait?0:(Math.max(0,e)%3600000)/36000)+'%';
+  const s=!st.startAt?'idle':wait?'wait':'run';
+  $('pill').dataset.s=s;
+  $('status').textContent={idle:'Pas démarré',wait:'Démarre bientôt',run:'En cours'}[s];
+  $('start').textContent=st.startAt?(sameDay(st.startAt)?hms(st.startAt):new Date(st.startAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' · '+hms(st.startAt)):'—';
+  $('hours').textContent=(Math.max(0,e)/3600000).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' h';
+  $('now').textContent=new Date().toLocaleTimeString('fr-FR');
+  document.title=(s==='run'?fmt(e)+' · ':'')+st.label;
+}
+setInterval(render,250);
+
+function store(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const say=t=>{$('msg').textContent=t};
+
+if(!viewer){
+  $('name').value=st.label==='Chrono'?'':st.label;
+  $('at').value=localInput(st.startAt||Date.now());
+  $('nowBtn').onclick=()=>{$('at').value=localInput(Date.now())};
+  $('cfg').onsubmit=ev=>{
+    ev.preventDefault();
+    const t=new Date($('at').value).getTime();
+    if(!isFinite(t)){say('Heure de départ invalide.');return}
+    st={label:$('name').value.trim().slice(0,60)||'Chrono',startAt:t};
+    store();render();renderShare();
+    say('Chrono lancé. Envoie le lien : si tu changes l’heure ou le nom, renvoie le nouveau lien.');
+  };
+  $('reset').onclick=()=>{
+    st={label:st.label,startAt:0};store();render();renderShare();
+    $('at').value=localInput(Date.now());
+    say('Remis à zéro. Les anciens liens continuent de compter depuis leur heure de départ.');
+  };
+  $('copy').onclick=async()=>{
+    const url=shareUrl();
+    try{await navigator.clipboard.writeText(url);say('Lien copié.')}
+    catch(e){const r=document.createRange();r.selectNodeContents($('link'));const s=getSelection();s.removeAllRanges();s.addRange(r);say('Sélectionne et copie le lien (Ctrl+C).')}
+  };
+  if(navigator.share){
+    $('native').hidden=false;
+    $('native').onclick=()=>navigator.share({title:st.label,text:'Suis le chrono en direct',url:shareUrl()}).catch(()=>{});
+  }
+}
+
+render();renderShare();
+}
+</script>
+</body>
+</html>
